@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>投資組合追蹤</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f6fa;--bg2:#ffffff;--bg3:#eef0f5;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.14);
+  --text:#1a1d23;--text2:#5a6070;--text3:#9aa0ae;
+  --accent:#2d7aff;--accent2:#1a5fd4;
+  --green:#0f9e6a;--red:#e03e3e;--amber:#d4860a;
+  --card:#ffffff;--card-border:rgba(0,0,0,0.07);
+  --radius:12px;--radius-sm:8px;
+  --font:'Noto Sans TC',sans-serif;--mono:-apple-system,'Helvetica Neue',Arial,'PingFang TC','Microsoft YaHei',sans-serif;
+}
+/* 數字欄位：標準中空圓形 0 */
+[style*="font-family:var(--mono)"],td,th,.mv,.hstat strong,.hist-s strong,.linput{font-feature-settings:normal;font-variant-numeric:tabular-nums;}
+[data-theme="dark"]{
+  --bg:#0d0f14;--bg2:#13161d;--bg3:#1a1e28;
+  --border:rgba(255,255,255,0.07);--border2:rgba(255,255,255,0.12);
+  --text:#f0f2f7;--text2:#8892a4;--text3:#555e70;
+  --accent:#4f9eff;--accent2:#2d7aff;
+  --green:#3ecf8e;--red:#ff6b6b;--amber:#f5a623;
+  --card:#161920;--card-border:rgba(255,255,255,0.06);
+}
+[data-theme="warm"]{
+  --bg:#faf7f2;--bg2:#ffffff;--bg3:#f2ede6;
+  --border:rgba(0,0,0,0.08);--border2:rgba(0,0,0,0.13);
+  --text:#2c2416;--text2:#6b5c45;--text3:#a8967c;
+  --accent:#c0622a;--accent2:#a34f1e;
+  --green:#2a7a4b;--red:#c0392b;--amber:#b8760a;
+  --card:#ffffff;--card-border:rgba(0,0,0,0.07);
+}
+[data-theme="blue"]{
+  --bg:#eef3fb;--bg2:#ffffff;--bg3:#e2eaf6;
+  --border:rgba(30,80,180,0.1);--border2:rgba(30,80,180,0.18);
+  --text:#12213d;--text2:#3d5a8a;--text3:#7a98c8;
+  --accent:#1a5fd4;--accent2:#1048b0;
+  --green:#1a7a52;--red:#c0392b;--amber:#b87a0a;
+  --card:#ffffff;--card-border:rgba(30,80,180,0.09);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;}
+.app{display:flex;min-height:100vh;}
+
+/* Sidebar */
+.sidebar{width:220px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;top:0;left:0;height:100vh;z-index:100;overflow-y:auto;}
+.logo{padding:20px;border-bottom:1px solid var(--border);}
+.logo-t{font-size:15px;font-weight:700;color:var(--text);}
+.logo-s{font-size:11px;color:var(--text3);margin-top:2px;}
+.nav-sec{font-size:10px;color:var(--text3);letter-spacing:.07em;text-transform:uppercase;padding:14px 20px 5px;}
+.nav-item{display:flex;align-items:center;gap:10px;padding:10px 20px;font-size:13px;color:var(--text2);cursor:pointer;border-left:2px solid transparent;transition:all .15s;}
+.nav-item:hover{color:var(--text);background:var(--bg3);}
+.nav-item.active{color:var(--accent);border-left-color:var(--accent);background:rgba(79,158,255,0.07);}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:.6;}
+.nav-item.active svg{opacity:1;}
+.sidebar-foot{margin-top:auto;padding:16px 20px;border-top:1px solid var(--border);}
+.theme-label{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:8px;}
+.theme-grid{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:12px;}
+.theme-btn{display:flex;align-items:center;gap:5px;padding:5px 8px;border-radius:6px;border:1px solid var(--border2);background:transparent;color:var(--text2);font-size:11px;cursor:pointer;font-family:var(--font);transition:all .15s;width:100%;}
+.theme-btn:hover{color:var(--text);background:var(--bg3);}
+.theme-btn.active{border-color:var(--accent);color:var(--accent);}
+.theme-swatch{width:11px;height:11px;border-radius:3px;flex-shrink:0;}
+.save-row{display:flex;align-items:center;gap:6px;font-size:11px;color:var(--text3);}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--green);flex-shrink:0;}
+.dot.saving{background:var(--amber);animation:pulse .8s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+
+/* Main */
+.main{margin-left:220px;flex:1;padding:32px 36px;max-width:1200px;}
+.page{display:none;}.page.active{display:block;}
+.ph{margin-bottom:24px;}
+.pt{font-size:22px;font-weight:700;letter-spacing:-.5px;color:var(--text);}
+.ps{font-size:13px;color:var(--text2);margin-top:4px;}
+
+/* Metric cards */
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px;}
+.mc{background:var(--bg3);border-radius:var(--radius-sm);padding:14px 16px;}
+.ml{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;margin-bottom:7px;}
+.mv{font-size:21px;font-weight:700;font-family:var(--mono);letter-spacing:-1px;color:var(--text);}
+.ms{font-size:11px;color:var(--text3);margin-top:4px;}
+.up{color:var(--red);}.dn{color:var(--green);}
+/* 中空無斜線的 0：使用 tabular-nums + slashed-zero off */
+.mono-num{font-family:'DM Mono',monospace;font-variant-numeric:tabular-nums;font-variant-alternates:normal;}
+
+/* Cards */
+.card{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);margin-bottom:16px;overflow:hidden;}
+.card-hd{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);}
+.card-ht{font-size:13px;font-weight:500;color:var(--text);}
+.tbl-wrap{overflow-x:auto;}
+
+/* Tables */
+table{width:100%;border-collapse:collapse;font-size:12px;}
+th{font-size:10px;color:var(--text3);font-weight:500;text-align:right;padding:9px 14px;border-bottom:1px solid var(--border);white-space:nowrap;}
+th:first-child{text-align:left;}
+td{padding:9px 14px;text-align:right;border-bottom:1px solid var(--border);font-family:var(--mono);}
+td:first-child{text-align:left;font-family:var(--font);font-weight:500;}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--bg3);}
+.rl{text-align:left!important;background:var(--bg3);color:var(--text2);font-weight:500;white-space:nowrap;border-right:1px solid var(--border);font-family:var(--font)!important;}
+.sub-td{background:var(--bg3);font-weight:600!important;}
+
+/* Badges */
+.badge{display:inline-block;font-size:10px;padding:1px 6px;border-radius:4px;margin-left:4px;vertical-align:middle;font-family:var(--font);}
+.b-etf{background:#e6f1fb;color:#0c447c;}
+.b-stock{background:#faeeda;color:#633806;}
+.b-fund{background:#e1f5ee;color:#085041;}
+.b-new{background:#eeedfe;color:#3c3489;}
+
+/* Form sections */
+.form-sec{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius);padding:18px;margin-bottom:14px;}
+.sec-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.sec-t{font-size:13px;font-weight:500;color:var(--text);}
+.add-panel{display:none;background:var(--bg3);border-radius:var(--radius-sm);padding:14px;margin-bottom:12px;}
+.add-panel.open{display:block;}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:10px;}
+.field{display:flex;flex-direction:column;gap:4px;}
+.field label{font-size:11px;color:var(--text3);}
+.field input,.field select{background:var(--bg2);border:1px solid var(--border2);border-radius:var(--radius-sm);padding:7px 10px;font-size:12px;color:var(--text);outline:none;font-family:var(--font);transition:border-color .15s;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+.field input::placeholder{color:var(--text3);}
+.field select option{background:var(--bg2);}
+
+/* Holding cards */
+.hcard{background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;}
+.hcard-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+.hname{font-size:14px;font-weight:500;color:var(--text);}
+.hcode{font-size:11px;color:var(--text3);margin-top:2px;}
+.lot-hd{display:grid;grid-template-columns:110px 1fr 1fr 26px;gap:7px;padding:0 0 5px;}
+.lot-lbl{font-size:10px;color:var(--text3);}
+.lot-row{display:grid;grid-template-columns:110px 1fr 1fr 26px;gap:7px;align-items:center;padding:4px 0;border-bottom:1px solid var(--border);}
+.lot-row:last-child{border-bottom:none;}
+.lot-row.w4{grid-template-columns:110px 90px 1fr 26px;}
+.linput{width:100%;padding:5px 8px;font-size:12px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);color:var(--text);outline:none;font-family:var(--font);}
+.linput:focus{border-color:var(--accent);}
+.linput::placeholder{color:var(--text3);}
+.hstats{display:flex;gap:16px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border);}
+.hstat{font-size:11px;color:var(--text3);}
+.hstat strong{display:block;font-size:13px;font-weight:500;font-family:var(--mono);color:var(--text);margin-top:2px;}
+.sub-lbl{font-size:10px;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 5px;}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--radius-sm);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border2);background:transparent;color:var(--text);font-family:var(--font);transition:all .15s;}
+.btn:hover{background:var(--bg3);}
+.btn-p{background:#e6f1fb;border-color:#378add;color:#0c447c;}
+.btn-p:hover{background:#b5d4f4;}
+[data-theme="dark"] .btn-p{background:#0c447c;border-color:#378add;color:#b5d4f4;}
+.btn-add{background:none;border:none;color:var(--accent);font-size:11px;padding:4px 0;cursor:pointer;font-family:var(--font);margin-top:6px;}
+.btn-add:hover{text-decoration:underline;}
+.btn-del{background:none;border:none;color:var(--text3);padding:3px;cursor:pointer;font-family:var(--font);}
+.btn-del:hover{color:var(--red);}
+.btn-row{display:flex;gap:8px;margin-top:10px;}
+.btn-export{width:100%;padding:11px;font-size:13px;font-weight:500;border-radius:var(--radius-sm);border:1px solid var(--border2);background:transparent;color:var(--text);cursor:pointer;font-family:var(--font);margin-top:6px;transition:all .15s;}
+.btn-export:hover{border-color:var(--accent);color:var(--accent);background:var(--bg3);}
+
+/* Weekly */
+.week-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.week-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);}
+.week-row:last-child{border-bottom:none;}
+.week-lbl{font-size:12px;color:var(--text2);}
+.week-inp{padding:6px 9px;font-size:12px;border:1px solid var(--border2);border-radius:var(--radius-sm);background:var(--bg3);color:var(--text);font-family:var(--mono);width:130px;text-align:right;outline:none;}
+.week-inp:focus{border-color:var(--accent);}
+
+/* History */
+.hist-item{background:var(--card);border:1px solid var(--card-border);border-radius:var(--radius-sm);padding:13px 16px;margin-bottom:8px;}
+.hist-date{font-size:11px;color:var(--text3);margin-bottom:8px;font-family:var(--mono);}
+.hist-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;}
+.hist-s{font-size:11px;color:var(--text2);}
+.hist-s strong{display:block;font-size:13px;font-weight:500;font-family:var(--mono);margin-top:2px;}
+
+@media(max-width:768px){
+  .sidebar{width:180px;}
+  .main{margin-left:180px;padding:20px;}
+  .week-grid{grid-template-columns:1fr;}
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+</head>
+<body>
+<div class="app">
+
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-t">投資組合</div>
+    <div class="logo-s">Portfolio Tracker</div>
+  </div>
+  <div class="nav-sec">總覽</div>
+  <div class="nav-item active" onclick="nav(this,'dashboard')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1" stroke-width="1.5"/><rect x="14" y="3" width="7" height="7" rx="1" stroke-width="1.5"/><rect x="3" y="14" width="7" height="7" rx="1" stroke-width="1.5"/><rect x="14" y="14" width="7" height="7" rx="1" stroke-width="1.5"/></svg>
+    儀表板
+  </div>
+  <div class="nav-item" onclick="nav(this,'holdings')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke-width="1.5" stroke-linecap="round"/></svg>
+    持倉明細
+  </div>
+  <div class="nav-sec">管理</div>
+  <div class="nav-item" onclick="nav(this,'entry')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="1.5" stroke-linecap="round"/></svg>
+    新增 / 編輯
+  </div>
+  <div class="nav-item" onclick="nav(this,'weekly')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" stroke-width="1.5"/><path d="M16 2v4M8 2v4M3 10h18" stroke-width="1.5" stroke-linecap="round"/></svg>
+    每週更新
+  </div>
+  <div class="nav-item" onclick="nav(this,'history')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" stroke-width="1.5"/><path d="M12 7v5l3 3" stroke-width="1.5" stroke-linecap="round"/></svg>
+    歷史記錄
+  </div>
+  <div class="nav-item" onclick="nav(this,'settings')">
+    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" stroke-width="1.5"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" stroke-width="1.5"/></svg>
+    設定
+  </div>
+  <div class="sidebar-foot">
+    <div class="theme-label">主題</div>
+    <div class="theme-grid">
+      <button class="theme-btn" data-theme="light" onclick="setTheme('light')"><span class="theme-swatch" style="background:#f4f6fa;border:1px solid #c0c8d8;"></span>淺色</button>
+      <button class="theme-btn" data-theme="dark" onclick="setTheme('dark')"><span class="theme-swatch" style="background:#0d0f14;border:1px solid #4f9eff;"></span>深色</button>
+      <button class="theme-btn" data-theme="warm" onclick="setTheme('warm')"><span class="theme-swatch" style="background:#faf7f2;border:1px solid #d8cebf;"></span>暖色</button>
+      <button class="theme-btn" data-theme="blue" onclick="setTheme('blue')"><span class="theme-swatch" style="background:#eef3fb;border:1px solid #a0bce8;"></span>藍調</button>
+    </div>
+    <div class="save-row"><div class="dot" id="dot"></div><span id="saveMsg">載入中...</span></div>
+  </div>
+</nav>
+
+<main class="main">
+
+  <!-- 儀表板 -->
+  <div class="page active" id="pg-dashboard">
+    <div class="ph">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <div><div class="pt">儀表板</div><div class="ps" id="dash-date"></div></div>
+        <button class="btn btn-p" id="fetchBtn" onclick="fetchAllPrices()" style="gap:8px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          更新報價
+        </button>
+      </div>
+      <div id="fetch-status" style="font-size:11px;color:var(--text3);margin-top:6px;min-height:16px;"></div>
+    </div>
+
+    <!-- 指標卡 -->
+    <div class="metrics" id="dash-metrics"></div>
+
+    <!-- 圖表區：第一排 圓餅 + 損益統整 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+      <div class="card">
+        <div class="card-hd"><span class="card-ht">資產配置</span><span id="alloc-legend" style="display:flex;flex-wrap:wrap;gap:6px;font-size:10px;color:var(--text3);"></span></div>
+        <div style="padding:16px;position:relative;height:220px;"><canvas id="allocChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-ht">股票 vs 基金　損益統整</span></div>
+        <div style="padding:16px;position:relative;height:220px;"><canvas id="pnlSummaryChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- 圖表區：第二排 股票成本長條 + 基金成本長條 -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px;">
+      <div class="card">
+        <div class="card-hd"><span class="card-ht">股票 / ETF 投入成本</span></div>
+        <div style="padding:16px;position:relative;height:200px;"><canvas id="stockBarChart"></canvas></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><span class="card-ht">基金投入成本</span></div>
+        <div style="padding:16px;position:relative;height:200px;"><canvas id="fundBarChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- 表格區 -->
+    <div class="card"><div class="card-hd"><span class="card-ht">ETF / 股票概況</span><span id="price-time" style="font-size:11px;color:var(--text3);"></span></div><div class="tbl-wrap"><div id="dash-stock"></div></div></div>
+    <div class="card"><div class="card-hd"><span class="card-ht">基金概況</span></div><div class="tbl-wrap"><div id="dash-fund"></div></div></div>
+  </div>
+
+  <!-- 持倉明細 -->
+  <div class="page" id="pg-holdings">
+    <div class="ph"><div class="pt">持倉明細</div><div class="ps">各批次購入資訊 · 基金定額歷程</div></div>
+    <div class="card"><div class="card-hd"><span class="card-ht">ETF / 股票（各批次）</span></div><div class="tbl-wrap"><div id="hold-stock"></div></div></div>
+    <div class="card"><div class="card-hd"><span class="card-ht">基金定額歷程與投入記錄</span></div><div class="tbl-wrap"><div id="hold-fund"></div></div></div>
+  </div>
+
+  <!-- 新增/編輯 -->
+  <div class="page" id="pg-entry">
+    <div class="ph"><div class="pt">新增 / 編輯</div><div class="ps">管理持倉標的與批次</div></div>
+    <div class="form-sec">
+      <div class="sec-hd">
+        <span class="sec-t">ETF / 股票</span>
+        <button class="btn btn-p" onclick="togglePanel('ap-stock')">+ 新增標的</button>
+      </div>
+      <div class="add-panel" id="ap-stock">
+        <div class="fg">
+          <div class="field"><label>名稱</label><input id="ns-name" placeholder="元大台灣50"></div>
+          <div class="field"><label>代號</label><input id="ns-code" placeholder="0050"></div>
+          <div class="field"><label>類型</label><select id="ns-type"><option>ETF</option><option>股票</option></select></div>
+          <div class="field"><label>購入日</label><input type="date" id="ns-date"></div>
+          <div class="field"><label>股數</label><input type="number" id="ns-shares" placeholder="1000" min="0"></div>
+          <div class="field"><label>單價</label><input type="number" id="ns-price" placeholder="10.00" step="0.01" min="0"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-p" onclick="addStock()">加入清單</button>
+          <button class="btn" onclick="togglePanel('ap-stock')">取消</button>
+        </div>
+      </div>
+      <div id="stock-cards"></div>
+    </div>
+    <div class="form-sec">
+      <div class="sec-hd">
+        <span class="sec-t">基金</span>
+        <button class="btn btn-p" onclick="togglePanel('ap-fund')">+ 新增基金</button>
+      </div>
+      <div class="add-panel" id="ap-fund">
+        <div class="fg">
+          <div class="field"><label>名稱</label><input id="nf-name" placeholder="元大高科技基金"></div>
+          <div class="field"><label>代號</label><input id="nf-code" placeholder="YT05"></div>
+          <div class="field"><label>起始日</label><input type="date" id="nf-date"></div>
+          <div class="field"><label>初始投入</label><input type="number" id="nf-inv" placeholder="10000" min="0"></div>
+          <div class="field"><label>目前市值</label><input type="number" id="nf-val" placeholder="0" min="0"></div>
+          <div class="field"><label>定額/次</label><input type="number" id="nf-daily" placeholder="300" min="0"></div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-p" onclick="addFund()">加入清單</button>
+          <button class="btn" onclick="togglePanel('ap-fund')">取消</button>
+        </div>
+      </div>
+      <div id="fund-cards"></div>
+    </div>
+    <button class="btn-export" onclick="exportData()">匯出資料並請 Claude 分析 ↗</button>
+  </div>
+
+  <!-- 每週更新 -->
+  <div class="page" id="pg-weekly">
+    <div class="ph">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div><div class="pt">每週更新</div><div class="ps" id="wk-last-update"></div></div>
+        <button class="btn btn-p" id="autoFetchBtn" onclick="autoFetchStocks()" style="gap:8px;">
+          <svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          自動抓取股票報價
+        </button>
+      </div>
+      <div id="auto-status" style="font-size:11px;min-height:16px;margin-top:6px;"></div>
+    </div>
+
+    <!-- 股票報價區 -->
+    <div class="form-sec">
+      <div class="sec-hd">
+        <span class="sec-t">ETF / 股票報價</span>
+        <span id="stock-fetch-time" style="font-size:11px;color:var(--text3);"></span>
+      </div>
+      <div id="wk-stocks"></div>
+    </div>
+
+    <!-- 基金淨值區 -->
+    <div class="form-sec">
+      <div class="sec-hd">
+        <span class="sec-t">基金淨值</span>
+        <span style="font-size:11px;color:var(--text3);">請從元大官網查詢後填入</span>
+      </div>
+      <!-- 快捷連結 -->
+      <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;" id="fund-links"></div>
+      <!-- 填入區 -->
+      <div id="wk-funds"></div>
+      <!-- 貼上輔助 -->
+      <div style="margin-top:12px;padding:10px 12px;background:var(--bg3);border-radius:var(--border-radius-md);font-size:11px;color:var(--text3);line-height:1.7;">
+        💡 查詢步驟：點上方連結 → 開啟元大查詢頁 → 複製淨值 → 貼入下方欄位
+      </div>
+    </div>
+
+    <!-- 本週新增投入 -->
+    <div class="form-sec">
+      <div class="sec-t" style="margin-bottom:12px;">本週新增投入（選填）</div>
+      <div class="fg" style="grid-template-columns:repeat(4,1fr);">
+        <div class="field"><label>日期</label><input type="date" id="wk-date"></div>
+        <div class="field"><label>標的代號</label><input id="wk-code" placeholder="0056"></div>
+        <div class="field"><label>金額</label><input type="number" id="wk-amt" placeholder="2000" min="0"></div>
+        <div class="field"><label>備註</label><input id="wk-note" placeholder="選填"></div>
+      </div>
+    </div>
+
+    <button class="btn-export" onclick="saveWeekly()">儲存本週記錄 →</button>
+  </div>
+
+  <!-- 歷史記錄 -->
+  <div class="page" id="pg-history">
+    <div class="ph"><div class="pt">歷史記錄</div><div class="ps">每週總市值追蹤</div></div>
+    <div id="hist-list"></div>
+  </div>
+
+  <!-- 設定 -->
+  <div class="page" id="pg-settings">
+    <div class="ph"><div class="pt">設定</div><div class="ps">報價連動與 API 設定</div></div>
+
+    <div class="form-sec">
+      <div class="sec-t" style="margin-bottom:4px;">Finmind API Token</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:14px;">
+        用於自動抓取台股 ETF 與股票收盤價。免費方案每日可查詢 600 次，足夠個人使用。<br>
+        <a href="https://finmindtrade.com" target="_blank" style="color:var(--accent);">→ 前往 finmindtrade.com 免費註冊取得 Token</a>
+      </div>
+      <div class="fg" style="grid-template-columns:1fr auto;align-items:flex-end;gap:8px;">
+        <div class="field">
+          <label>API Token</label>
+          <input id="fm-token" type="password" placeholder="貼上你的 Finmind Token" style="font-family:var(--mono);">
+        </div>
+        <button class="btn btn-p" onclick="saveToken()" style="height:34px;">儲存</button>
+      </div>
+      <div id="token-status" style="font-size:12px;margin-top:8px;min-height:18px;"></div>
+    </div>
+
+    <div class="form-sec">
+      <div class="sec-t" style="margin-bottom:14px;">報價更新設定</div>
+      <div class="fg" style="grid-template-columns:1fr 1fr;">
+        <div class="field">
+          <label>股票報價來源</label>
+          <select id="price-source" onchange="savePriceSrc()">
+            <option value="finmind">Finmind（需 Token，穩定）</option>
+            <option value="yahoo">Yahoo Finance 代理（免 Token，不穩定）</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>00990A 基金 ETF 報價</label>
+          <select id="etf-fund-mode">
+            <option value="auto">自動抓取（同股票）</option>
+            <option value="manual">手動填入</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <div class="sec-t" style="margin-bottom:14px;">基金淨值（YT 系列）</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;">
+        元大 YT 系列基金淨值無公開 API，請每週從元大官網或 APP 查詢後手動更新。<br>
+        可至「每週更新」頁面輸入最新市值，或直接在「新增/編輯」修改目前市值。
+      </div>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-p" onclick="nav(document.querySelector('.nav-item:nth-child(6)'),'weekly')">前往每週更新 →</button>
+        <a href="https://www.yuantafunds.com" target="_blank" class="btn">元大投信官網 ↗</a>
+      </div>
+    </div>
+
+    <div class="form-sec">
+      <div class="sec-t" style="margin-bottom:14px;">測試連線</div>
+      <button class="btn btn-p" onclick="testToken()">測試 Token 是否有效</button>
+      <div id="test-result" style="font-size:12px;margin-top:10px;min-height:18px;"></div>
+    </div>
+
+    <div class="form-sec" style="border-color:rgba(224,62,62,0.3);">
+      <div class="sec-t" style="margin-bottom:6px;">重置資料</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:12px;">將所有持倉資料重置為最新預設值（包含本次更正的股數、均價、基金市值）。歷史記錄會同時清除。</div>
+      <button class="btn" style="border-color:var(--red);color:var(--red);" onclick="resetToLatest()">⚠ 重置為最新預設值</button>
+      <div id="reset-result" style="font-size:12px;margin-top:8px;min-height:18px;"></div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<script>
+const KEY='ptf-app-v3';
+let ST=[],FD=[],HI=[],saveT=null;
+
+const DEF_ST=[
+  {name:'富邦科技',code:'0052',type:'ETF',lots:[{date:'',shares:1000,price:36.05}]},
+  {name:'元大高股息',code:'0056',type:'ETF',lots:[{date:'',shares:6000,price:37.4482}]},
+  {name:'凱基台灣TOP50',code:'009816',type:'ETF',lots:[{date:'',shares:5000,price:11.3996}]},
+  {name:'統一台股增長',code:'00981A',type:'ETF',lots:[{date:'',shares:4000,price:20.09}]},
+  {name:'中鋼',code:'2002',type:'股票',lots:[{date:'',shares:1000,price:24.12}]},
+  {name:'野村台灣高息',code:'00999A',type:'ETF',lots:[{date:'2026-05-06',shares:5000,price:10.2486}]},
+  {name:'主動統一升級50',code:'00403A',type:'ETF',lots:[{date:'',shares:2000,price:10.16}]},
+];
+const DEF_FD=[
+  {name:'元大全球AI新經濟',code:'00990A',cv:31760,scheds:[{sd:'',amt:0,note:'單筆投入'}],contribs:[{date:'',amt:20000,note:'初始投入'}]},
+  {name:'元大高科技基金',code:'YT05',cv:35176,scheds:[{sd:'',amt:300,note:'隔日定額'},{sd:'2026-05-11',amt:500,note:'調高定額'}],contribs:[],invOverride:20400},
+  {name:'元大經貿基金',code:'YT06',cv:10270,scheds:[{sd:'',amt:100,note:'隔日定額'}],contribs:[],invOverride:6300},
+  {name:'元大高股息優質龍頭',code:'YT78',cv:23720,scheds:[{sd:'',amt:100,note:'隔日定額'}],contribs:[],invOverride:14000},
+];
+
+const N=v=>Math.round(v).toLocaleString();
+const ND=(v,d=2)=>parseFloat(v||0).toFixed(d);
+const sc=s=>{const sh=s.lots.reduce((a,l)=>a+(+l.shares||0),0),co=s.lots.reduce((a,l)=>a+(+l.shares||0)*(+l.price||0),0);return{sh,co,avg:sh?co/sh:0};};
+
+// 每隔一個自然日扣款（含週末）：起始日扣第1次，之後每隔1日扣一次
+// 例：1/1 扣、1/3 扣、1/5 扣...
+// 期間內扣款次數 = floor((end - start 天數) / 2) + 1
+function deductionCount(start, end) {
+  if (!start || !end) return 0;
+  const s = new Date(start + 'T00:00:00');
+  const e = new Date(end + 'T00:00:00');
+  if (e <= s) return 0;
+  const days = Math.floor((e - s) / 86400000); // 自然日差
+  return Math.floor(days / 2) + 1;
+}
+
+
+function fi(f) {
+  // 若有手動覆蓋值，直接使用
+  if (f.invOverride != null && f.invOverride !== '') return +f.invOverride;
+  let total = 0;
+  const scheds = (f.scheds || []).filter(s => s.sd && +s.amt > 0);
+  const today = new Date().toISOString().split('T')[0];
+  scheds.forEach((s, i) => {
+    const endDate = scheds[i + 1] ? scheds[i + 1].sd : today;
+    const count = deductionCount(s.sd, endDate);
+    total += count * (+s.amt);
+  });
+  // 加上手動單筆投入
+  total += (f.contribs || []).reduce((a, c) => a + (+c.amt || 0), 0);
+  return total;
+}
+
+// 取得最新一段定額金額
+const fcs = f => {
+  const ss = (f.scheds || []).filter(s => +s.amt > 0);
+  return ss.length ? +(ss[ss.length - 1].amt) || 0 : 0;
+};
+
+// 計算各段扣款明細（供顯示用）
+function fiBreakdown(f) {
+  const lines = [];
+  const scheds = (f.scheds || []).filter(s => s.sd && +s.amt > 0);
+  const today = new Date().toISOString().split('T')[0];
+  scheds.forEach((s, i) => {
+    const endDate = scheds[i + 1] ? scheds[i + 1].sd : today;
+    const count = deductionCount(s.sd, endDate);
+    lines.push({ from: s.sd, to: endDate, amt: +s.amt, count, subtotal: count * (+s.amt), note: s.note || '' });
+  });
+  return lines;
+}
+
+const tot=()=>{let sc2=0,fi2=0,fv=0;ST.forEach(s=>sc2+=sc(s).co);FD.forEach(f=>{fi2+=fi(f);fv+=+(f.cv)||0;});return{sc:sc2,fi:fi2,fv,fp:fv-fi2,tc:sc2+fi2,tv:sc2+fv};};
+
+function setSave(m,s){document.getElementById('saveMsg').textContent=m;document.getElementById('dot').className='dot'+(s?' saving':'');}
+function save(){setSave('儲存中...',true);try{localStorage.setItem(KEY,JSON.stringify({ST,FD,HI}));setSave('已儲存 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}),false);}catch(e){setSave('儲存失敗',false);}}
+function sched(){clearTimeout(saveT);setSave('未儲存...',true);saveT=setTimeout(save,1200);}
+
+function load(){
+  try{
+    const r=localStorage.getItem(KEY);
+    if(r){const d=JSON.parse(r);ST=d.ST||JSON.parse(JSON.stringify(DEF_ST));FD=d.FD||JSON.parse(JSON.stringify(DEF_FD));HI=d.HI||[];setSave('已載入資料',false);}
+    else{ST=JSON.parse(JSON.stringify(DEF_ST));FD=JSON.parse(JSON.stringify(DEF_FD));HI=[];setSave('使用預設資料',false);}
+  }catch(e){ST=JSON.parse(JSON.stringify(DEF_ST));FD=JSON.parse(JSON.stringify(DEF_FD));HI=[];setSave('使用預設值',false);}
+  loadTheme();renderAll();
+}
+
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  localStorage.setItem('ptf-theme',t);
+  document.querySelectorAll('.theme-btn').forEach(b=>b.classList.toggle('active',b.dataset.theme===t));
+}
+function loadTheme(){setTheme(localStorage.getItem('ptf-theme')||'light');}
+
+function nav(el,id){
+  document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('pg-'+id).classList.add('active');
+  renderPage(id);
+}
+function renderAll(){renderPage('dashboard');renderPage('entry');renderPage('weekly');}
+function renderPage(id){({dashboard:rDash,holdings:rHold,entry:rEntry,weekly:rWeekly,history:rHist,settings:rSettings})[id]?.();}
+
+// ── 即時報價狀態 ──
+let livePrices = {}; // { code: price }
+let priceUpdatedAt = null;
+
+// ── Token 管理 ──
+function saveToken(){
+  const t=document.getElementById('fm-token').value.trim();
+  if(!t)return;
+  localStorage.setItem('ptf-token',t);
+  document.getElementById('token-status').innerHTML='<span style="color:var(--green);">✓ Token 已儲存</span>';
+}
+function loadToken(){ const t=localStorage.getItem('ptf-token')||''; if(document.getElementById('fm-token'))document.getElementById('fm-token').value=t; return t; }
+function savePriceSrc(){ localStorage.setItem('ptf-src',document.getElementById('price-source').value); }
+function rSettings(){
+  const t=localStorage.getItem('ptf-token')||'';
+  if(document.getElementById('fm-token')) document.getElementById('fm-token').value=t;
+  const src=localStorage.getItem('ptf-src')||'finmind';
+  if(document.getElementById('price-source')) document.getElementById('price-source').value=src;
+}
+
+function resetToLatest(){
+  if(!confirm('確定重置為最新預設值？目前所有修改與歷史記錄將清除。')) return;
+  localStorage.removeItem(KEY);
+  ST=JSON.parse(JSON.stringify(DEF_ST));
+  FD=JSON.parse(JSON.stringify(DEF_FD));
+  HI=[];
+  save();
+  renderAll();
+  const el=document.getElementById('reset-result');
+  if(el) el.innerHTML='<span style="color:var(--green);">✓ 已重置完成，請前往儀表板確認</span>';
+}
+
+async function testToken(){
+  const token=localStorage.getItem('ptf-token')||'';
+  const el=document.getElementById('test-result');
+  if(!token){el.innerHTML='<span style="color:var(--red);">尚未設定 Token，請先填入並儲存</span>';return;}
+  el.innerHTML='<span style="color:var(--text3);">測試中...</span>';
+  try{
+    const res=await fetch(`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockInfo&token=${token}`);
+    const d=await res.json();
+    if(d.status===200){el.innerHTML='<span style="color:var(--green);">✓ Token 有效，連線成功！</span>';}
+    else{el.innerHTML=`<span style="color:var(--red);">✗ Token 無效：${d.msg||'請重新確認'}</span>`;}
+  }catch(e){el.innerHTML='<span style="color:var(--red);">✗ 連線失敗，請確認網路或 Token</span>';}
+}
+
+// ── 抓取所有股票報價 ──
+async function fetchAllPrices(){
+  const src=localStorage.getItem('ptf-src')||'finmind';
+  const token=localStorage.getItem('ptf-token')||'';
+  const btn=document.getElementById('fetchBtn');
+  const status=document.getElementById('fetch-status');
+  btn.disabled=true; btn.textContent='更新中...';
+  status.innerHTML='<span style="color:var(--text3);">正在抓取報價...</span>';
+
+  // 需抓取的代號：所有股票 + 00990A（ETF 基金）
+  const etfFundCodes = FD.filter(f=>f.code.match(/^\d{5}[A-Z]?$/)).map(f=>f.code);
+  const allCodes=[...new Set([...ST.map(s=>s.code),...etfFundCodes])];
+
+  try{
+    if(src==='finmind'){
+      if(!token){
+        status.innerHTML='<span style="color:var(--red);">請先到「設定」頁面填入 Finmind Token</span>';
+        btn.disabled=false; btn.textContent='更新報價'; return;
+      }
+      await fetchFinmind(allCodes, token, etfFundCodes);
+    } else {
+      await fetchYahoo(allCodes, etfFundCodes);
+    }
+    priceUpdatedAt=new Date();
+    const pt=document.getElementById('price-time');
+    if(pt) pt.textContent='更新於 '+priceUpdatedAt.toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+    status.innerHTML=`<span style="color:var(--green);">✓ 報價更新完成（${allCodes.length} 檔）</span>`;
+    rDash();
+  }catch(e){
+    status.innerHTML=`<span style="color:var(--red);">✗ 抓取失敗：${e.message}</span>`;
+  }
+  btn.disabled=false; btn.innerHTML='<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 更新報價';
+}
+
+async function fetchFinmind(codes, token, etfFundCodes){
+  const today=new Date().toISOString().split('T')[0];
+  // 批次查詢（每次一檔避免超量）
+  for(const code of codes){
+    const url=`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${today}&token=${token}`;
+    const res=await fetch(url);
+    const d=await res.json();
+    if(d.status===200 && d.data && d.data.length>0){
+      const latest=d.data[d.data.length-1];
+      livePrices[code]=+latest.close;
+      // 若是 ETF 基金，同步更新 cv
+      if(etfFundCodes.includes(code)){
+        const f=FD.find(f=>f.code===code);
+        if(f){
+          const sh=10000/20; // 以市值計算（若有持有單位數可調整）
+          f.cv=+latest.close * (f.etfUnits||1);
+        }
+      }
+    } else if(d.data && d.data.length===0){
+      // 今日無資料，嘗試抓昨日
+      const yesterday=new Date(Date.now()-86400000).toISOString().split('T')[0];
+      const url2=`https://api.finmindtrade.com/api/v4/data?dataset=TaiwanStockPrice&data_id=${code}&start_date=${yesterday}&token=${token}`;
+      const res2=await fetch(url2);
+      const d2=await res2.json();
+      if(d2.status===200 && d2.data && d2.data.length>0){
+        livePrices[code]=+d2.data[d2.data.length-1].close;
+      }
+    }
+  }
+}
+
+async function fetchYahoo(codes, etfFundCodes){
+  for(const code of codes){
+    const symbol=code+'.TW';
+    const url=`https://corsproxy.io/?https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1d&range=1d`;
+    try{
+      const res=await fetch(url);
+      const d=await res.json();
+      const price=d?.chart?.result?.[0]?.meta?.regularMarketPrice;
+      if(price) livePrices[code]=+price;
+    }catch(e){ /* 單檔失敗繼續 */ }
+  }
+}
+
+
+
+// ── 圖表實例管理 ──
+const CHARTS={};
+function mkChart(id,cfg){if(CHARTS[id]){CHARTS[id].destroy();}CHARTS[id]=new Chart(document.getElementById(id),cfg);return CHARTS[id];}
+
+// 覆蓋 Chart.js 全域預設，完全移除黑框
+Chart.defaults.borderColor='transparent';
+Chart.defaults.datasets.bar.borderWidth=0;
+Chart.defaults.datasets.bar.borderColor='transparent';
+Chart.defaults.datasets.doughnut.borderWidth=0;
+Chart.defaults.datasets.doughnut.borderColor='transparent';
+Chart.defaults.elements.bar.borderWidth=0;
+Chart.defaults.elements.bar.borderColor='transparent';
+Chart.defaults.elements.arc.borderWidth=0;
+Chart.defaults.elements.arc.borderColor='transparent';
+
+const PALETTE=['#378ADD','#3ECF8E','#F5A623','#A78BFA','#FF6B6B','#2DD4BF','#FB923C','#E879F9','#34D399','#60A5FA'];
+const gridColor=()=>getComputedStyle(document.documentElement).getPropertyValue('--border').trim()||'rgba(0,0,0,0.08)';
+const textColor=()=>getComputedStyle(document.documentElement).getPropertyValue('--text3').trim()||'#9aa0ae';
+
+// ── 儀表板 ──
+function rDash(){
+  const T=tot();
+  const dly=FD.reduce((a,f)=>a+fcs(f),0);
+  const fr=T.fi?((T.fp/T.fi)*100).toFixed(1):0;
+
+  // 股票即時計算
+  const hasLive=ST.some(s=>livePrices[s.code]);
+  const liveStockVal=ST.reduce((a,s)=>{const v=livePrices[s.code]?livePrices[s.code]*sc(s).sh:null;return v!=null?a+v:a},0);
+  const liveStockPnl=hasLive?liveStockVal-T.sc:null;
+  const liveStockR=hasLive&&T.sc?((liveStockPnl/T.sc)*100).toFixed(1):null;
+
+  document.getElementById('dash-date').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric'});
+
+  // 指標卡
+  document.getElementById('dash-metrics').innerHTML=`
+    <div class="mc"><div class="ml">股票投入成本</div><div class="mv">${N(T.sc)}</div><div class="ms">${hasLive?`市值 ${N(liveStockVal)}`:`${ST.length} 檔`}</div></div>
+    <div class="mc"><div class="ml">股票損益</div><div class="mv" style="color:${hasLive?(liveStockPnl>=0?'var(--red)':'var(--green)'):'var(--text)'}">${hasLive?(liveStockPnl>=0?'+':'')+N(liveStockPnl):'待更新'}</div><div class="ms" style="color:${hasLive?(liveStockPnl>=0?'var(--red)':'var(--green)'):'var(--text3)'}">${hasLive?(liveStockPnl>=0?'+':'')+liveStockR+'%':'按更新報價'}</div></div>
+    <div class="mc"><div class="ml">基金投入成本</div><div class="mv">${N(T.fi)}</div><div class="ms">市值 ${N(T.fv)}</div></div>
+    <div class="mc"><div class="ml">基金損益</div><div class="mv" style="color:${T.fp>=0?'var(--red)':'var(--green)'}">${T.fp>=0?'+':''}${N(T.fp)}</div><div class="ms" style="color:${T.fp>=0?'var(--red)':'var(--green)'}">+${fr}%</div></div>
+    <div class="mc"><div class="ml">合計投入</div><div class="mv">${N(T.tc)}</div><div class="ms">定額/次 ${N(dly)}</div></div>`;
+
+  // ── 1. 圓餅圖：資產配置 ──
+  const allocLabels=[...ST.map(s=>s.name),...FD.map(f=>f.name)];
+  const allocData=[...ST.map(s=>sc(s).co),...FD.map(f=>fi(f))];
+  const allocTotal=allocData.reduce((a,b)=>a+b,0);
+  mkChart('allocChart',{
+    type:'doughnut',
+    data:{labels:allocLabels,datasets:[{data:allocData,backgroundColor:PALETTE,borderWidth:0,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'60%',
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>`${N(ctx.raw)} (${((ctx.raw/allocTotal)*100).toFixed(1)}%)`}}}}
+  });
+  // 圖例
+  document.getElementById('alloc-legend').innerHTML=allocLabels.map((l,i)=>
+    `<span style="display:flex;align-items:center;gap:4px;"><span style="width:8px;height:8px;border-radius:2px;background:${PALETTE[i]};display:inline-block;flex-shrink:0;"></span>${l}</span>`
+  ).join('');
+
+  // ── 2. 損益統整橫條圖：股票 vs 基金（無邊框，彩色填滿）──
+  const gc=gridColor(),tc=textColor();
+  mkChart('pnlSummaryChart',{
+    type:'bar',
+    data:{labels:['股票 / ETF','基金'],datasets:[
+      {label:'投入成本',data:[T.sc,T.fi],backgroundColor:['rgba(55,138,221,0.35)','rgba(62,207,142,0.35)'],borderWidth:0,borderRadius:6},
+      {label:'目前市值',data:[hasLive?liveStockVal:T.sc, T.fv],backgroundColor:[hasLive?(liveStockPnl>=0?'rgba(224,62,62,0.6)':'rgba(15,158,106,0.6)'):'rgba(55,138,221,0.2)',T.fp>=0?'rgba(224,62,62,0.6)':'rgba(15,158,106,0.6)'],borderWidth:0,borderRadius:6},
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',
+      plugins:{legend:{labels:{color:tc,font:{size:11},boxWidth:12,boxHeight:12}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${N(ctx.raw)}`}}},
+      scales:{
+        x:{ticks:{color:tc,font:{size:10},callback:v=>Math.round(v/1000)+'K'},grid:{color:gc},border:{display:false}},
+        y:{ticks:{color:tc,font:{size:11}},grid:{display:false},border:{display:false}}
+      }}
+  });
+
+  // ── 3. 股票成本長條圖（各標的獨立彩色，無邊框）──
+  const ss=ST.slice().sort((a,b)=>sc(b).co-sc(a).co);
+  const stockBarData=ss.map((s,i)=>({
+    name:s.name, code:s.code, color:PALETTE[i%PALETTE.length],
+    cost:sc(s).co,
+    lv:livePrices[s.code]?livePrices[s.code]*sc(s).sh:null
+  }));
+  mkChart('stockBarChart',{
+    type:'bar',
+    data:{
+      labels:stockBarData.map(d=>d.name),
+      datasets:[
+        {label:'持有成本',data:stockBarData.map(d=>d.cost),
+          backgroundColor:stockBarData.map(d=>d.color+'88'),
+          borderWidth:0,borderRadius:4},
+        {label:'即時市值',data:stockBarData.map(d=>d.lv||null),
+          backgroundColor:stockBarData.map(d=>{if(!d.lv)return'transparent';const p=d.lv-d.cost;return p>=0?'rgba(224,62,62,0.55)':'rgba(15,158,106,0.55)';}),
+          borderWidth:0,borderRadius:4},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:tc,font:{size:10},boxWidth:12,boxHeight:12,filter:item=>item.index===0||stockBarData.some(d=>d.lv)}},
+        tooltip:{callbacks:{label:ctx=>ctx.raw?`${ctx.dataset.label}: ${N(ctx.raw)}`:null}}
+      },
+      scales:{
+        x:{ticks:{color:tc,font:{size:10},maxRotation:30},grid:{display:false},border:{display:false}},
+        y:{ticks:{color:tc,font:{size:10},callback:v=>Math.round(v/1000)+'K'},grid:{color:gc},border:{display:false}}
+      }}
+  });
+
+  // ── 4. 基金成本長條圖（各基金獨立彩色，無邊框）──
+  const fundBarData=FD.map((f,i)=>({
+    name:f.name.replace('元大','').replace('基金','').replace('新經濟','AI'),
+    code:f.code, color:PALETTE[(ST.length+i)%PALETTE.length],
+    inv:fi(f), cv:+(f.cv)||0, pnl:(+(f.cv)||0)-fi(f)
+  }));
+  mkChart('fundBarChart',{
+    type:'bar',
+    data:{
+      labels:fundBarData.map(d=>d.name),
+      datasets:[
+        {label:'投入成本',data:fundBarData.map(d=>d.inv),
+          backgroundColor:fundBarData.map(d=>d.color+'88'),
+          borderWidth:0,borderRadius:4},
+        {label:'目前市值',data:fundBarData.map(d=>d.cv),
+          backgroundColor:fundBarData.map(d=>d.pnl>=0?'rgba(224,62,62,0.55)':'rgba(15,158,106,0.55)'),
+          borderWidth:0,borderRadius:4},
+      ]
+    },
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{labels:{color:tc,font:{size:10},boxWidth:12,boxHeight:12}},
+        tooltip:{callbacks:{label:ctx=>`${ctx.dataset.label}: ${N(ctx.raw)}`}}
+      },
+      scales:{
+        x:{ticks:{color:tc,font:{size:10},maxRotation:20},grid:{display:false},border:{display:false}},
+        y:{ticks:{color:tc,font:{size:10},callback:v=>Math.round(v/1000)+'K'},grid:{color:gc},border:{display:false}}
+      }}
+  });
+
+  // ── 股票表格 ──
+  const TH='padding:9px 14px;font-size:10px;font-weight:500;color:var(--text3);text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;';
+  const THF='padding:9px 14px;font-size:10px;font-weight:500;color:var(--text3);text-align:left;border-bottom:1px solid var(--border);';
+  const TDS='padding:9px 14px;font-size:12px;text-align:right;border-right:1px solid var(--border);font-family:var(--mono);';
+  const TDL='padding:9px 14px;font-size:12px;text-align:right;font-family:var(--mono);';
+  const RL='padding:9px 14px;font-size:11px;font-weight:500;color:var(--text2);background:var(--bg3);border-right:1px solid var(--border);white-space:nowrap;';
+  const SUB='padding:9px 14px;font-size:12px;text-align:right;background:var(--bg3);font-weight:600;font-family:var(--mono);';
+  const td=(i,a)=>i<a.length-1?TDS:TDL;
+  const gt=T.tc,sst=T.sc;
+  const mk=(fn)=>ss.map((s,i)=>`<td style="${td(i,ss)}">${fn(s)}</td>`).join('');
+
+  const liveVal=s=>livePrices[s.code]?livePrices[s.code]*sc(s).sh:null;
+  const livePnl=s=>{const v=liveVal(s);return v!=null?v-sc(s).co:null;};
+  const livePnlFmt=s=>{const p=livePnl(s);if(p==null)return'—';const cl=p>=0?'color:var(--red)':'color:var(--green)';return`<span style="${cl}">${p>=0?'+':''}${N(p)}</span>`;};
+  const liveRFmt=s=>{const v=liveVal(s);if(!v)return'—';const p=v-sc(s).co;const cl=p>=0?'color:var(--red)':'color:var(--green)';return`<span style="${cl}">${p>=0?'+':''}${((p/sc(s).co)*100).toFixed(1)}%</span>`;};
+  const livePriceFmt=s=>livePrices[s.code]?`<span style="color:var(--accent);font-weight:500;">${ND(livePrices[s.code])}</span>`:'<span style="color:var(--text3);">—</span>';
+  const liveValFmt=s=>{const v=liveVal(s);return v!=null?N(v):'<span style="color:var(--text3);">—</span>';};
+  const liveStockPnlCl=liveStockPnl>=0?'color:var(--red)':'color:var(--green)';
+
+  document.getElementById('dash-stock').innerHTML=`<table>
+    <thead><tr><th style="${THF}">項目</th>${ss.map(s=>`<th style="${TH}">${s.name}<br><span style="font-weight:400;font-size:10px;">${s.code}</span></th>`).join('')}<th style="${TH};background:var(--bg3);">小計</th></tr></thead>
+    <tbody>
+      <tr><td class="rl">股數</td>${mk(s=>N(sc(s).sh))}<td style="${SUB}">—</td></tr>
+      <tr><td class="rl">均價（成本）</td>${mk(s=>ND(sc(s).avg))}<td style="${SUB}">—</td></tr>
+      ${hasLive?`<tr style="background:rgba(55,138,221,0.04)"><td class="rl">即時報價</td>${mk(livePriceFmt)}<td style="${SUB}">—</td></tr>`:''}
+      <tr><td class="rl">持有成本</td>${mk(s=>N(sc(s).co))}<td style="${SUB}">${N(sst)}</td></tr>
+      ${hasLive?`<tr style="background:rgba(55,138,221,0.04)"><td class="rl">即時市值</td>${mk(liveValFmt)}<td style="${SUB}">${liveStockTotal?N(liveStockVal):'—'}</td></tr>`:''}
+      ${hasLive?`<tr style="background:rgba(55,138,221,0.04)"><td class="rl">未實現損益</td>${mk(livePnlFmt)}<td style="${SUB};${liveStockPnlCl}">${liveStockPnl!=null?(liveStockPnl>=0?'+':'')+N(liveStockPnl):'—'}</td></tr>`:''}
+      ${hasLive?`<tr style="background:rgba(55,138,221,0.04)"><td class="rl">報酬率</td>${mk(liveRFmt)}<td style="${SUB};${liveStockPnlCl}">${liveStockPnl!=null?(liveStockPnl>=0?'+':'')+liveStockR+'%':'—'}</td></tr>`:''}
+      <tr><td class="rl">佔總投入</td>${mk(s=>((sc(s).co/gt)*100).toFixed(1)+'%')}<td style="${SUB}">${((sst/gt)*100).toFixed(1)}%</td></tr>
+      ${!hasLive?`<tr><td colspan="${ss.length+2}" style="padding:8px 14px;font-size:11px;color:var(--text3);text-align:center;">按「更新報價」可顯示即時市值與損益</td></tr>`:''}
+    </tbody></table>`;
+
+  // ── 基金表格 ──
+  const fi2=FD.reduce((a,f)=>a+fi(f),0),fv2=FD.reduce((a,f)=>a+(+(f.cv)||0),0),fp2=fv2-fi2,fr2=fi2?((fp2/fi2)*100).toFixed(1):0;
+  const mkF=(fn,cl)=>FD.map((f,i)=>`<td style="${td(i,FD)}"${cl?` class="${cl(f)}"`:''}>${fn(f)}</td>`).join('');
+  const pCl=f=>{const p=(+(f.cv)||0)-fi(f);return p>=0?'up':'dn';};
+  const pFmt=f=>{const p=(+(f.cv)||0)-fi(f);return(p>=0?'+':'')+N(p);};
+  const rFmt=f=>{const inv=fi(f),p=(+(f.cv)||0)-inv;return inv?(p>=0?'+':'')+((p/inv)*100).toFixed(1)+'%':'—';};
+  const fp2cl=fp2>=0?'color:var(--red)':'color:var(--green)';
+  document.getElementById('dash-fund').innerHTML=`<table>
+    <thead><tr><th style="${THF}">項目</th>${FD.map(f=>`<th style="${TH}">${f.name}<br><span style="font-weight:400;font-size:10px;">${f.code}</span></th>`).join('')}<th style="${TH};background:var(--bg3);">小計</th></tr></thead>
+    <tbody>
+      <tr><td class="rl">累積投入</td>${mkF(f=>N(fi(f)))}<td style="${SUB}">${N(fi2)}</td></tr>
+      <tr><td class="rl">目前市值</td>${mkF(f=>N(+(f.cv)||0))}<td style="${SUB}">${N(fv2)}</td></tr>
+      <tr><td class="rl">損益</td>${mkF(pFmt,pCl)}<td style="${SUB};${fp2cl}">${fp2>=0?'+':''}${N(fp2)}</td></tr>
+      <tr><td class="rl">報酬率</td>${mkF(rFmt,pCl)}<td style="${SUB};${fp2cl}">${fp2>=0?'+':''}${fr2}%</td></tr>
+      <tr><td class="rl">定額/次</td>${mkF(f=>fcs(f)?N(fcs(f)):'—')}<td style="${SUB}">${N(dly)}</td></tr>
+    </tbody></table>`;
+}
+
+// ── 持倉明細 ──
+function rHold(){
+  const TH='padding:9px 14px;font-size:10px;font-weight:500;color:var(--text3);text-align:right;border-bottom:1px solid var(--border);white-space:nowrap;';
+  const THF='padding:9px 14px;font-size:10px;font-weight:500;color:var(--text3);text-align:left;border-bottom:1px solid var(--border);';
+  const TDS='padding:9px 14px;font-size:12px;text-align:right;border-right:1px solid var(--border);font-family:var(--mono);';
+  const TDL='padding:9px 14px;font-size:12px;text-align:right;font-family:var(--mono);';
+  const RL='padding:9px 14px;font-size:11px;font-weight:500;color:var(--text2);background:var(--bg3);border-right:1px solid var(--border);white-space:nowrap;';
+  const td=(i,a)=>i<a.length-1?TDS:TDL;
+  const maxL=Math.max(...ST.map(s=>s.lots.length));
+  let lRows='';
+  for(let li=0;li<maxL;li++){
+    lRows+=`<tr><td style="${RL}">批次${li+1}</td>${ST.map((s,i)=>{
+      const l=s.lots[li];
+      if(!l)return`<td style="${td(i,ST)}">—</td>`;
+      const c=(+l.shares||0)*(+l.price||0);
+      return`<td style="${td(i,ST)};font-size:11px;line-height:1.8;">${l.date||'日期未填'}<br>${N(+l.shares||0)} 股 × ${ND(l.price)}<br>= ${N(c)}</td>`;
+    }).join('')}</tr>`;
+  }
+  document.getElementById('hold-stock').innerHTML=`<table>
+    <thead><tr><th style="${THF}">項目</th>${ST.map(s=>`<th style="${TH}">${s.name}<br><span style="font-weight:400;font-size:10px;">${s.code}</span></th>`).join('')}</tr></thead>
+    <tbody>
+      <tr><td style="${RL}">類型</td>${ST.map((s,i)=>`<td style="${td(i,ST)};font-family:var(--font);">${s.type}</td>`).join('')}</tr>
+      ${lRows}
+      <tr style="background:rgba(55,138,221,0.05)"><td style="${RL}">合計股數</td>${ST.map((s,i)=>`<td style="${td(i,ST)}">${N(sc(s).sh)} 股</td>`).join('')}</tr>
+      <tr style="background:rgba(55,138,221,0.05)"><td style="${RL}">加權均價</td>${ST.map((s,i)=>`<td style="${td(i,ST)}">${ND(sc(s).avg)}</td>`).join('')}</tr>
+      <tr style="background:rgba(55,138,221,0.08)"><td style="${RL};font-weight:700;">持有成本</td>${ST.map((s,i)=>`<td style="${td(i,ST)};font-weight:700;">${N(sc(s).co)}</td>`).join('')}</tr>
+    </tbody></table>`;
+
+  const maxS=Math.max(...FD.map(f=>(f.scheds||[]).length));
+  const maxC=Math.max(...FD.map(f=>(f.contribs||[]).length),0);
+  let sRows='',cRows='';
+  for(let si=0;si<maxS;si++){
+    sRows+=`<tr><td style="${RL}">定額設定${si+1}</td>${FD.map((f,i)=>{
+      const s=(f.scheds||[])[si];
+      if(!s)return`<td style="${td(i,FD)}">—</td>`;
+      return`<td style="${td(i,FD)};font-size:11px;line-height:1.8;">${s.sd||'起始日未填'}<br>${+s.amt?N(+s.amt)+'/次':'暫停'}<br><span style="color:var(--text3);">${s.note||''}</span></td>`;
+    }).join('')}</tr>`;
+  }
+  for(let ci=0;ci<maxC;ci++){
+    cRows+=`<tr><td style="${RL}">單筆投入${ci+1}</td>${FD.map((f,i)=>{
+      const c=(f.contribs||[])[ci];
+      if(!c)return`<td style="${td(i,FD)}">—</td>`;
+      return`<td style="${td(i,FD)};font-size:11px;line-height:1.8;">${c.date||'日期未填'}<br>${N(+c.amt||0)}<br><span style="color:var(--text3);">${c.note||''}</span></td>`;
+    }).join('')}</tr>`;
+  }
+  const pF=f=>{const p=(+(f.cv)||0)-fi(f);return`<span class="${p>=0?'up':'dn'}">${p>=0?'+':''}${N(p)}</span>`;};
+  const rF=f=>{const inv=fi(f),p=(+(f.cv)||0)-inv;return inv?`<span class="${p>=0?'up':'dn'}">${p>=0?'+':''}${((p/inv)*100).toFixed(1)}%</span>`:'—';};
+  document.getElementById('hold-fund').innerHTML=`<table>
+    <thead><tr><th style="${THF}">項目</th>${FD.map(f=>`<th style="${TH}">${f.name}<br><span style="font-weight:400;font-size:10px;">${f.code}</span></th>`).join('')}</tr></thead>
+    <tbody>
+      ${sRows}${cRows}
+      <tr style="background:rgba(55,138,221,0.05)"><td style="${RL};font-weight:700;">累積投入</td>${FD.map((f,i)=>`<td style="${td(i,FD)};font-weight:700;">${N(fi(f))}</td>`).join('')}</tr>
+      <tr><td style="${RL}">目前市值</td>${FD.map((f,i)=>`<td style="${td(i,FD)}">${N(+(f.cv)||0)}</td>`).join('')}</tr>
+      <tr><td style="${RL}">損益</td>${FD.map((f,i)=>`<td style="${td(i,FD)}">${pF(f)}</td>`).join('')}</tr>
+      <tr><td style="${RL}">報酬率</td>${FD.map((f,i)=>`<td style="${td(i,FD)}">${rF(f)}</td>`).join('')}</tr>
+    </tbody></table>`;
+}
+
+// ── 新增/編輯 ──
+function rEntry(){
+  const X=`<svg width="12" height="12" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12" stroke-width="2" stroke-linecap="round"/></svg>`;
+  const TR=`<svg width="13" height="13" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  document.getElementById('stock-cards').innerHTML=ST.map((s,idx)=>{
+    const c=sc(s);
+    const lh=s.lots.map((l,i)=>`
+      <div class="lot-row">
+        <input class="linput" type="date" value="${l.date||''}" onchange="uLot(${idx},${i},'date',this.value)">
+        <input class="linput" type="number" placeholder="股數" value="${l.shares||''}" min="0" onchange="uLot(${idx},${i},'shares',this.value)">
+        <input class="linput" type="number" placeholder="單價" value="${l.price||''}" step="0.01" min="0" onchange="uLot(${idx},${i},'price',this.value)">
+        ${s.lots.length>1?`<button class="btn-del" onclick="rmLot(${idx},${i})">${X}</button>`:'<span></span>'}
+      </div>`).join('');
+    return`<div class="hcard">
+      <div class="hcard-top">
+        <div><div class="hname">${s.name}<span class="badge ${s.type==='ETF'?'b-etf':'b-stock'}">${s.type}</span></div><div class="hcode">${s.code}</div></div>
+        <button class="btn-del" onclick="rmStock(${idx})">${TR}</button>
+      </div>
+      <div class="lot-hd"><span class="lot-lbl">日期</span><span class="lot-lbl">股數</span><span class="lot-lbl">單價</span><span></span></div>
+      ${lh}
+      <button class="btn-add" onclick="addLot(${idx})">+ 新增批次</button>
+      <div class="hstats">
+        <div class="hstat">總股數<strong>${N(c.sh)} 股</strong></div>
+        <div class="hstat">加權均價<strong>${ND(c.avg)}</strong></div>
+        <div class="hstat">總成本<strong>${N(c.co)}</strong></div>
+      </div>
+    </div>`;
+  }).join('');
+
+  document.getElementById('fund-cards').innerHTML=FD.map((f,idx)=>{
+    const inv=fi(f),pnl=(+(f.cv)||0)-inv,r=inv?((pnl/inv)*100).toFixed(1):0;
+    const breakdown=fiBreakdown(f);
+
+    const sh=(f.scheds||[]).map((s,si)=>`
+      <div class="lot-row w4">
+        <input class="linput" type="date" value="${s.sd||''}" placeholder="生效日" onchange="uFS(${idx},${si},'sd',this.value)">
+        <input class="linput" type="number" value="${s.amt||''}" placeholder="金額/次" min="0" onchange="uFS(${idx},${si},'amt',this.value)">
+        <input class="linput" type="text" value="${s.note||''}" placeholder="備註（例：調高定額）" onchange="uFS(${idx},${si},'note',this.value)">
+        ${(f.scheds||[]).length>1?`<button class="btn-del" onclick="rmFS(${idx},${si})">${X}</button>`:'<span></span>'}
+      </div>`).join('');
+
+    const ch=(f.contribs||[]).map((c,ci)=>`
+      <div class="lot-row w4">
+        <input class="linput" type="date" value="${c.date||''}" onchange="uFC(${idx},${ci},'date',this.value)">
+        <input class="linput" type="number" value="${c.amt||''}" placeholder="金額" min="0" onchange="uFC(${idx},${ci},'amt',this.value)">
+        <input class="linput" type="text" value="${c.note||''}" placeholder="備註" onchange="uFC(${idx},${ci},'note',this.value)">
+        <button class="btn-del" onclick="rmFC(${idx},${ci})">${X}</button>
+      </div>`).join('');
+
+    // 自動累積明細表
+    const bdHtml = breakdown.length ? `
+      <div class="sub-lbl">自動累積明細（每隔一交易日扣款）</div>
+      <div style="background:var(--bg2);border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:10px;">
+        <div style="display:grid;grid-template-columns:100px 80px 70px 70px 1fr;gap:0;font-size:10px;color:var(--text3);padding:6px 10px;border-bottom:1px solid var(--border);background:var(--bg3);">
+          <span>起始日</span><span style="text-align:right;">結束日</span><span style="text-align:right;">金額/次</span><span style="text-align:right;">次數</span><span style="text-align:right;">小計</span>
+        </div>
+        ${breakdown.map(b=>`
+        <div style="display:grid;grid-template-columns:100px 80px 70px 70px 1fr;gap:0;font-size:11px;padding:6px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);">
+          <span style="font-family:var(--font);color:var(--text2);">${b.from}</span>
+          <span style="text-align:right;color:var(--text3);">${b.to}</span>
+          <span style="text-align:right;">${N(b.amt)}</span>
+          <span style="text-align:right;">${b.count} 次</span>
+          <span style="text-align:right;font-weight:500;">${N(b.subtotal)}</span>
+        </div>`).join('')}
+        ${(f.contribs||[]).filter(c=>+c.amt>0).map(c=>`
+        <div style="display:grid;grid-template-columns:100px 80px 70px 70px 1fr;gap:0;font-size:11px;padding:6px 10px;border-bottom:1px solid var(--border);font-family:var(--mono);">
+          <span style="font-family:var(--font);color:var(--text2);">${c.date||'—'}</span>
+          <span style="text-align:right;color:var(--text3);">單筆</span>
+          <span style="text-align:right;">—</span>
+          <span style="text-align:right;">—</span>
+          <span style="text-align:right;font-weight:500;">${N(+c.amt)}</span>
+        </div>`).join('')}
+        <div style="display:grid;grid-template-columns:100px 80px 70px 70px 1fr;gap:0;font-size:11px;padding:7px 10px;background:var(--bg3);font-weight:600;">
+          <span style="color:var(--text2);">合計</span><span></span><span></span><span></span>
+          <span style="text-align:right;font-family:var(--mono);color:var(--accent);">${N(inv)}</span>
+        </div>
+      </div>` : `<div style="font-size:12px;color:var(--text3);padding:6px 0 10px;">請填入定額生效日以自動計算累積金額</div>`;
+
+    return`<div class="hcard">
+      <div class="hcard-top">
+        <div><div class="hname">${f.name}<span class="badge b-fund">基金</span></div>
+        <div class="hcode">${f.code} · 目前定額 ${fcs(f)?N(fcs(f))+'/次':'未設定'} · 自動累積 ${N(inv)}</div></div>
+        <button class="btn-del" onclick="rmFund(${idx})">${TR}</button>
+      </div>
+      ${bdHtml}
+      <div class="sub-lbl">定額設定歷程（新增金額變動時填入生效日）</div>
+      <div class="lot-hd" style="grid-template-columns:110px 90px 1fr 26px;"><span class="lot-lbl">生效日</span><span class="lot-lbl">金額/次</span><span class="lot-lbl">備註</span><span></span></div>
+      ${sh}
+      <button class="btn-add" onclick="addFS(${idx})">+ 新增金額變動</button>
+      <div class="sub-lbl">手動補登單筆投入</div>
+      <div class="lot-hd" style="grid-template-columns:110px 90px 1fr 26px;"><span class="lot-lbl">日期</span><span class="lot-lbl">金額</span><span class="lot-lbl">備註</span><span></span></div>
+      ${ch||'<div style="font-size:12px;color:var(--text3);padding:6px 0;">尚無單次投入記錄</div>'}
+      <button class="btn-add" onclick="addFC(${idx})">+ 新增單筆投入</button>
+      <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+        <div class="fg" style="grid-template-columns:1fr 1fr;gap:8px;max-width:340px;">
+          <div class="field"><label>目前市值</label><input class="linput" type="number" value="${f.cv||''}" placeholder="0" min="0" onchange="uFV(${idx},this.value)"></div>
+          <div class="field">
+            <label>修正投入金額 <span style="font-size:10px;color:var(--text3);">（覆蓋自動計算）</span></label>
+            <input class="linput" type="number" value="${f.invOverride!=null?f.invOverride:''}" placeholder="留空 = 自動計算" min="0"
+              onchange="uFIO(${idx},this.value)" oninput="this.style.borderColor=this.value?'var(--amber)':'var(--border)'">
+          </div>
+        </div>
+        ${f.invOverride!=null?`<div style="font-size:11px;color:var(--amber);margin-top:5px;">⚠ 已手動覆蓋投入金額為 ${N(f.invOverride)}，清空欄位可恢復自動計算</div>`:''}
+      </div>
+      <div class="hstats" style="margin-top:10px;">
+        <div class="hstat">自動累積投入<strong style="color:var(--accent);">${N(inv)}</strong></div>
+        <div class="hstat">目前市值<strong>${N(+(f.cv)||0)}</strong></div>
+        <div class="hstat">損益<strong class="${pnl>=0?'up':'dn'}">${pnl>=0?'+':''}${N(pnl)} (${pnl>=0?'+':''}${r}%)</strong></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── 每週更新 ──
+const FUND_URLS = {
+  'YT05': 'https://www.yuantafunds.com/zh-TW/fund/YT05',
+  'YT06': 'https://www.yuantafunds.com/zh-TW/fund/YT06',
+  'YT78': 'https://www.yuantafunds.com/zh-TW/fund/YT78',
+  '00990A': 'https://www.twse.com.tw/zh/ETFtoRealTimeNetValue/search?keyword=00990A',
+};
+const FUND_SITCA = 'https://www.sitca.org.tw/ROC/Industry/IN2211.aspx';
+
+function rWeekly(){
+  // 上次更新提示
+  const lastWk=HI[0];
+  const lastEl=document.getElementById('wk-last-update');
+  if(lastEl){
+    if(lastWk){
+      const days=Math.floor((Date.now()-new Date(lastWk.date).getTime())/86400000);
+      const warn=days>7?`<span style="color:var(--red);">⚠ 已 ${days} 天未更新</span>`:`<span style="color:var(--green);">✓ 上次更新：${lastWk.date}（${days} 天前）</span>`;
+      lastEl.innerHTML=warn;
+    } else {
+      lastEl.textContent='尚無更新記錄';
+    }
+  }
+
+  // 股票輸入列（顯示上次儲存值）
+  const lastSP=lastWk?.sp||{};
+  document.getElementById('wk-stocks').innerHTML=ST.map(s=>{
+    const lp=lastSP[s.code]?`<span style="font-size:10px;color:var(--text3);margin-left:6px;">上次：${ND(lastSP[s.code])}</span>`:'';
+    const lv=livePrices[s.code]?`<span style="font-size:11px;color:var(--accent);margin-right:6px;">已抓到 ${ND(livePrices[s.code])}</span>`:'';
+    return`<div class="week-row">
+      <span class="week-lbl">${s.name} <span style="color:var(--text3);font-size:11px;">${s.code}</span>${lp}</span>
+      <div style="display:flex;align-items:center;gap:6px;">${lv}<input class="week-inp" type="number" id="ws-${s.code}" placeholder="報價" step="0.01" min="0" value="${livePrices[s.code]?ND(livePrices[s.code]):''}"></div>
+    </div>`;
+  }).join('');
+
+  // 基金快捷連結
+  const linksEl=document.getElementById('fund-links');
+  if(linksEl){
+    linksEl.innerHTML=FD.map(f=>{
+      const url=FUND_URLS[f.code]||FUND_SITCA;
+      return`<a href="${url}" target="_blank" class="btn" style="font-size:11px;padding:5px 10px;gap:5px;">
+        <svg width="11" height="11" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14L21 3" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        查詢 ${f.code}
+      </a>`;
+    }).join('');
+  }
+
+  // 基金輸入列（顯示目前市值與上次值）
+  const lastFV=lastWk?.fv||{};
+  document.getElementById('wk-funds').innerHTML=FD.map(f=>{
+    const lastV=lastFV[f.code];
+    const lastHint=lastV?`<span style="font-size:10px;color:var(--text3);margin-left:6px;">上次：${N(lastV)}</span>`:'';
+    const curHint=f.cv?`<span style="font-size:10px;color:var(--text3);">目前：${N(f.cv)}</span>`:'';
+    const isETF=f.code.match(/^\d{5}[A-Z]?$/)&&!f.code.startsWith('YT');
+    const autoTag=isETF?`<span style="font-size:10px;background:rgba(55,138,221,0.1);color:var(--accent);padding:1px 6px;border-radius:4px;margin-left:5px;">可自動抓</span>`:'<span style="font-size:10px;background:rgba(0,0,0,0.05);color:var(--text3);padding:1px 6px;border-radius:4px;margin-left:5px;">手動填入</span>';
+    return`<div class="week-row" style="flex-wrap:wrap;gap:6px;">
+      <div>
+        <span class="week-lbl">${f.name} <span style="color:var(--text3);font-size:11px;">${f.code}</span>${autoTag}</span>
+        <div style="margin-top:2px;">${curHint}${lastHint}</div>
+      </div>
+      <input class="week-inp" type="number" id="wf-${f.code}" placeholder="最新市值" min="0">
+    </div>`;
+  }).join('');
+
+  document.getElementById('wk-date').value=new Date().toISOString().split('T')[0];
+}
+
+// 自動抓取股票報價（Yahoo Finance，瀏覽器端）
+async function autoFetchStocks(){
+  const btn=document.getElementById('autoFetchBtn');
+  const status=document.getElementById('auto-status');
+  const timeEl=document.getElementById('stock-fetch-time');
+  btn.disabled=true;
+  btn.innerHTML='<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24" style="animation:spin 1s linear infinite"><path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83" stroke-width="2" stroke-linecap="round"/></svg> 抓取中...';
+  status.innerHTML='<span style="color:var(--text3);">正在透過 Yahoo Finance 抓取報價...</span>';
+
+  // 股票 + ETF 基金（00990A）都用 Yahoo
+  const etfFundCodes=FD.filter(f=>f.code.match(/^\d{5}[A-Z]?$/)).map(f=>f.code);
+  const allCodes=[...new Set([...ST.map(s=>s.code),...etfFundCodes])];
+
+  let ok=0, fail=[];
+  const proxies=[
+    code=>`https://api.allorigins.win/raw?url=${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${code}.TW?interval=1d&range=2d`)}`,
+    code=>`https://corsproxy.io/?${encodeURIComponent(`https://query1.finance.yahoo.com/v8/finance/chart/${code}.TW?interval=1d&range=2d`)}`,
+    code=>`https://query1.finance.yahoo.com/v8/finance/chart/${code}.TW?interval=1d&range=2d`,
+  ];
+
+  for(const code of allCodes){
+    let fetched=false;
+    for(const proxy of proxies){
+      try{
+        const res=await fetch(proxy(code),{signal:AbortSignal.timeout(8000)});
+        const d=await res.json();
+        const price=d?.chart?.result?.[0]?.meta?.regularMarketPrice;
+        if(price){
+          livePrices[code]=+price;
+          // 同步更新 ETF 基金的 cv（若有持有單位數則乘，否則僅記錄）
+          const fnd=FD.find(f=>f.code===code);
+          if(fnd){ document.getElementById('wf-'+code) && (document.getElementById('wf-'+code).value=price.toFixed(2)); }
+          // 同步填入股票欄位
+          const inp=document.getElementById('ws-'+code);
+          if(inp) inp.value=price.toFixed(2);
+          ok++; fetched=true; break;
+        }
+      }catch(e){ /* 換下一個 proxy */ }
+    }
+    if(!fetched) fail.push(code);
+  }
+
+  const now=new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'});
+  if(timeEl) timeEl.textContent=`報價時間：${now}`;
+
+  if(fail.length===0){
+    status.innerHTML=`<span style="color:var(--green);">✓ 全部 ${ok} 檔報價抓取成功（${now}）</span>`;
+  } else if(ok>0){
+    status.innerHTML=`<span style="color:var(--amber);">⚠ ${ok} 檔成功，${fail.join('、')} 抓取失敗，請手動填入</span>`;
+  } else {
+    status.innerHTML=`<span style="color:var(--red);">✗ 全部失敗，可能為非交易時間或網路問題，請手動填入</span>`;
+  }
+
+  btn.disabled=false;
+  btn.innerHTML='<svg width="14" height="14" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M23 4v6h-6M1 20v-6h6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg> 自動抓取股票報價';
+  rWeekly();
+}
+
+function saveWeekly(){
+  const date=document.getElementById('wk-date').value||new Date().toISOString().split('T')[0];
+  const sp={},fv={};
+  ST.forEach(s=>{const v=document.getElementById('ws-'+s.code)?.value;if(v){sp[s.code]=+v;livePrices[s.code]=+v;}});
+  FD.forEach(f=>{const v=document.getElementById('wf-'+f.code)?.value;if(v){fv[f.code]=+v;f.cv=+v;}});
+  const T=tot();
+  HI.unshift({date,sp,fv,tc:T.tc,tv:T.tv,fp:T.fp,note:document.getElementById('wk-note').value||''});
+  if(HI.length>52)HI=HI.slice(0,52);
+  sched();
+  // 更新儀表板
+  rDash();
+  const status=document.getElementById('auto-status');
+  if(status) status.innerHTML=`<span style="color:var(--green);">✓ 本週記錄已儲存（${date}）</span>`;
+  rWeekly();
+}
+
+// ── 歷史記錄 ──
+function rHist(){
+  if(!HI.length){document.getElementById('hist-list').innerHTML='<div style="color:var(--text3);font-size:13px;padding:16px 0;">尚無記錄，請先到「每週更新」儲存。</div>';return;}
+  document.getElementById('hist-list').innerHTML=HI.map((h,i)=>{
+    const prev=HI[i+1],diff=prev?h.tv-prev.tv:null;
+    return`<div class="hist-item">
+      <div class="hist-date">${h.date}${h.note?' · '+h.note:''}</div>
+      <div class="hist-g">
+        <div class="hist-s">總成本<strong>${N(h.tc)}</strong></div>
+        <div class="hist-s">總市值<strong>${N(h.tv)}</strong></div>
+        <div class="hist-s">基金損益<strong class="up">+${N(h.fp)}</strong></div>
+        <div class="hist-s">週變化<strong class="${diff===null?'':diff>=0?'up':'dn'}">${diff===null?'—':(diff>=0?'+':'')+N(diff)}</strong></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── 操作函式 ──
+function togglePanel(id){document.getElementById(id).classList.toggle('open');}
+function addStock(){
+  const name=document.getElementById('ns-name').value.trim(),code=document.getElementById('ns-code').value.trim();
+  if(!name||!code)return alert('請填入名稱與代號');
+  const type=document.getElementById('ns-type').value,date=document.getElementById('ns-date').value;
+  const shares=+document.getElementById('ns-shares').value||0,price=+document.getElementById('ns-price').value||0;
+  const ex=ST.find(s=>s.code===code);
+  if(ex){ex.lots.push({date,shares,price});}else{ST.push({name,code,type,lots:[{date,shares,price}]});}
+  ['ns-name','ns-code','ns-date','ns-shares','ns-price'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ap-stock').classList.remove('open');
+  rEntry();sched();
+}
+function addFund(){
+  const name=document.getElementById('nf-name').value.trim(),code=document.getElementById('nf-code').value.trim();
+  if(!name||!code)return alert('請填入名稱與代號');
+  const date=document.getElementById('nf-date').value,inv=+document.getElementById('nf-inv').value||0;
+  const cv=+document.getElementById('nf-val').value||0,daily=+document.getElementById('nf-daily').value||0;
+  FD.push({name,code,cv,scheds:[{sd:date,amt:daily,note:'初始設定'}],contribs:inv?[{date,amt:inv,note:'初始投入'}]:[]});
+  ['nf-name','nf-code','nf-date','nf-inv','nf-val','nf-daily'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('ap-fund').classList.remove('open');
+  rEntry();sched();
+}
+function uLot(si,li,f,v){ST[si].lots[li][f]=(f==='shares'||f==='price')?+v||0:v;rEntry();sched();}
+function addLot(si){ST[si].lots.push({date:'',shares:'',price:''});rEntry();}
+function rmLot(si,li){ST[si].lots.splice(li,1);rEntry();sched();}
+function rmStock(idx){if(confirm('確定刪除此標的？')){ST.splice(idx,1);rEntry();sched();}}
+function rmFund(idx){if(confirm('確定刪除此基金？')){FD.splice(idx,1);rEntry();sched();}}
+function uFV(fi2,v){FD[fi2].cv=+v||0;rEntry();sched();}
+function uFIO(fi2,v){FD[fi2].invOverride=(v===''||v==null)?null:+v;rEntry();sched();}
+function uFS(fi2,si,f,v){FD[fi2].scheds[si][f]=f==='amt'?+v||0:v;rEntry();sched();}
+function addFS(fi2){FD[fi2].scheds.push({sd:'',amt:'',note:''});rEntry();}
+function rmFS(fi2,si){FD[fi2].scheds.splice(si,1);rEntry();sched();}
+function uFC(fi2,ci,f,v){FD[fi2].contribs[ci][f]=f==='amt'?+v||0:v;rEntry();sched();}
+function addFC(fi2){FD[fi2].contribs.push({date:'',amt:'',note:''});rEntry();}
+function rmFC(fi2,ci){FD[fi2].contribs.splice(ci,1);rEntry();sched();}
+
+function exportData(){
+  let lines=['【投資組合資料】','─ ETF / 股票 ─'];
+  ST.forEach(s=>{
+    const c=sc(s);
+    lines.push(`${s.name}（${s.code}）${s.type}`);
+    s.lots.forEach((l,i)=>lines.push(`  批次${i+1}: ${l.date||'未填'} / ${l.shares||0}股 / ${ND(l.price)}`));
+    lines.push(`  合計：${N(c.sh)}股，均價${ND(c.avg)}，成本${N(c.co)}`,'');
+  });
+  lines.push('─ 基金 ─');
+  FD.forEach(f=>{
+    const inv=fi(f),pnl=(+(f.cv)||0)-inv;
+    lines.push(`${f.name}（${f.code}）`);
+    (f.scheds||[]).forEach((s,i)=>lines.push(`  定額設定${i+1}: ${s.sd||'未填'} / ${s.amt?N(+s.amt)+'/次':'暫停'} / ${s.note||''}`));
+    (f.contribs||[]).forEach((c,i)=>lines.push(`  單筆投入${i+1}: ${c.date||'未填'} / ${N(+c.amt||0)} / ${c.note||''}`));
+    lines.push(`  累積投入：${N(inv)}，市值：${N(+(f.cv)||0)}，損益：${pnl>=0?'+':''}${N(pnl)}`,'');
+  });
+  const T=tot();
+  lines.push(`總計：股票 ${N(T.sc)} + 基金投入 ${N(T.fi)} = ${N(T.tc)}，基金損益 +${N(T.fp)}`);
+  if(navigator.clipboard){navigator.clipboard.writeText(lines.join('\n')).then(()=>alert('已複製！請貼到 Claude 對話框進行分析。'));}
+  else{prompt('請複製以下資料：',lines.join('\n'));}
+}
+
+load();
+</script>
+</body>
+</html>
